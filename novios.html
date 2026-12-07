@@ -68,7 +68,8 @@ header h1{font:400 40px/1.1 'Great Vibes',cursive;color:#607c77;margin:0}
 .people li{font-size:13px;padding:3px 9px;border-radius:12px;background:#f3efe4;color:#6c7473}
 .people li.si{background:var(--ok-bg);color:var(--ok);font-weight:600}
 .people li.si::before{content:"✓ "}
-.people li.nos{text-decoration:line-through;opacity:.7}
+.people li.nos{background:var(--no-bg);color:var(--no)}
+.people li.nos::before{content:"✗ "}
 .note{margin-top:8px;font-size:13px;background:#fbf3e6;border-radius:8px;padding:6px 9px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
 .foot a{color:var(--sage-d);font-weight:600;text-decoration:none;white-space:nowrap}
@@ -101,12 +102,13 @@ header h1{font:400 40px/1.1 'Great Vibes',cursive;color:#607c77;margin:0}
    <div class="micro">Personas que asistirán</div>
    <div class="big"><span id="kPersonas">0</span> <small>de <span id="kCupos">0</span> cupos</small></div>
    <div class="bar" aria-hidden="true"><span class="b-ok" id="barOk"></span><span class="b-no" id="barNo"></span></div>
+   <div class="sub" style="margin-top:2px"><b id="kNoPers">0</b> <span id="kNoPersTxt">personas no asisten</span></div>
    <div class="legend"><span><i style="background:#8fa385"></i>Respondieron que sí</span><span><i style="background:#c99a9c"></i>No asisten</span><span><i style="background:#ece5d3"></i>Sin respuesta</span></div>
   </section>
 
   <section class="tiles">
    <div class="tile"><b id="kConf">0</b><span>invitaciones confirmadas</span></div>
-   <div class="tile"><b id="kNo">0</b><span>no asisten</span></div>
+   <div class="tile"><b id="kNo">0</b><span>invitaciones no asisten</span></div>
    <div class="tile"><b id="kPend">0</b><span>sin respuesta</span></div>
    <div class="tile"><b id="kResp">0%</b><span>ya respondió</span></div>
    <div class="tile"><b id="kRest">0</b><span>con restricción alimentaria</span></div>
@@ -172,6 +174,7 @@ function pintarResumen(){
  txt('kPersonas',s.personas);txt('kCupos',s.cupos);
  const noPers=G.filter(g=>est(g)==='no').reduce((a,g)=>a+g.cupos,0);
  $('barOk').style.width=(s.cupos?100*s.personas/s.cupos:0)+'%';$('barNo').style.width=(s.cupos?100*noPers/s.cupos:0)+'%';
+ const noNombres=G.reduce((a,g)=>a+(est(g)==='no'?g.invitados.length:est(g)==='ok'?g.invitados.length-g.confirmados.length:0),0);txt('kNoPers',noNombres);txt('kNoPersTxt',noNombres===1?'persona no asiste':'personas no asisten');
  txt('kConf',s.conf);txt('kNo',s.no);txt('kPend',s.pend);txt('kResp',Math.round(100*(s.conf+s.no)/total)+'%');txt('kRest',s.rest);txt('kEnv',s.env+' / '+G.length);
  txt('fConf',s.f.conf);txt('fPers',s.f.pers);txt('fPend',s.f.pend);txt('iConf',s.i.conf);txt('iNo',s.i.no);txt('iPend',s.i.pend);
  txt('sub','Actualizado '+DATA.actualizado+' · '+(DATA.rsvpAbierto?'Confirmaciones abiertas hasta el '+DATA.fechaCorteLegible:'Confirmaciones cerradas ('+DATA.fechaCorteLegible+')'));
@@ -202,10 +205,11 @@ function pintarLista(){
   meta.textContent=(tipo(g)==='ind'?'Individual':'Grupo de '+g.invitados.length)+' · '+g.cupos+(g.cupos===1?' cupo':' cupos');
   left.append(h,meta);
   const chip=document.createElement('span');chip.className='chip '+e;
-  chip.textContent=e==='ok'?g.confirmados.length+(g.confirmados.length===1?' asiste':' asisten'):e==='no'?'No asiste'+(g.cupos>1?'n':''):'Sin respuesta';
+  const faltan=g.invitados.length-g.confirmados.length;
+  chip.textContent=e==='ok'?g.confirmados.length+(g.confirmados.length===1?' asiste':' asisten')+(faltan>0?' · '+faltan+' no':''):e==='no'?'No asiste'+(g.cupos>1?'n':''):'Sin respuesta';
   top.append(left,chip);card.append(top);
   const ul=document.createElement('ul');ul.className='people';
-  g.invitados.forEach(n=>{const li=document.createElement('li');li.textContent=n;if(e==='ok')li.className=g.confirmados.includes(n)?'si':'nos';ul.append(li);});
+  g.invitados.forEach(n=>{const li=document.createElement('li');li.textContent=n;if(e==='ok')li.className=g.confirmados.includes(n)?'si':'nos';else if(e==='no')li.className='nos';ul.append(li);});
   card.append(ul);
   const r=g.restricciones.replace(/^'/,'').trim();
   if(r){const no=document.createElement('div');no.className='note';no.textContent='🍽 '+r;card.append(no);}
