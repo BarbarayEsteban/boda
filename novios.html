@@ -46,6 +46,15 @@ header h1{font:400 40px/1.1 'Great Vibes',cursive;color:#607c77;margin:0}
 .split .tile .micro{display:block;margin-bottom:4px}
 .split .tile p{margin:2px 0;font-size:13px}
 .split .tile p b{display:inline;font:600 13px 'DM Sans',sans-serif;color:var(--ink)}
+/* Quiénes no asisten */
+.nolist{background:var(--card);border:1px solid var(--line);border-left:4px solid #c99a9c;border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.nolist ul{list-style:none;margin:8px 0 0;padding:0}
+.nolist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #f0e8d8;font-size:14px}
+.nolist li:first-child{border-top:0}
+.nolist li b{font-weight:600;color:var(--no)}
+.nolist li b::before{content:"✗ "}
+.nolist li span{color:var(--muted);font-size:12px;text-align:right}
+.nolist .vacio{color:var(--muted);font-size:13px}
 /* Filtros */
 .tools{position:sticky;top:0;z-index:5;background:var(--paper);padding:10px 0 8px;margin:0 -16px;padding-left:16px;padding-right:16px;border-bottom:1px solid var(--line)}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
@@ -120,6 +129,11 @@ header h1{font:400 40px/1.1 'Great Vibes',cursive;color:#607c77;margin:0}
    <div class="tile"><span class="micro">Individuales</span><p><b id="iConf">0</b> confirmadas</p><p><b id="iNo">0</b> no asisten</p><p><b id="iPend">0</b> sin respuesta</p></div>
   </section>
 
+  <section class="nolist" id="noBox">
+   <div class="micro">Quiénes no asisten · <span id="noTotal">0</span></div>
+   <ul id="noList"></ul>
+  </section>
+
   <div class="tools">
    <div class="seg" id="segTipo" role="group" aria-label="Tipo de invitación"></div>
    <div class="seg" id="segEstado" role="group" aria-label="Estado de la respuesta"></div>
@@ -175,9 +189,19 @@ function pintarResumen(){
  const noPers=G.filter(g=>est(g)==='no').reduce((a,g)=>a+g.cupos,0);
  $('barOk').style.width=(s.cupos?100*s.personas/s.cupos:0)+'%';$('barNo').style.width=(s.cupos?100*noPers/s.cupos:0)+'%';
  const noNombres=G.reduce((a,g)=>a+(est(g)==='no'?g.invitados.length:est(g)==='ok'?g.invitados.length-g.confirmados.length:0),0);txt('kNoPers',noNombres);txt('kNoPersTxt',noNombres===1?'persona no asiste':'personas no asisten');
+ pintarNoAsisten(G);
  txt('kConf',s.conf);txt('kNo',s.no);txt('kPend',s.pend);txt('kResp',Math.round(100*(s.conf+s.no)/total)+'%');txt('kRest',s.rest);txt('kEnv',s.env+' / '+G.length);
  txt('fConf',s.f.conf);txt('fPers',s.f.pers);txt('fPend',s.f.pend);txt('iConf',s.i.conf);txt('iNo',s.i.no);txt('iPend',s.i.pend);
  txt('sub','Actualizado '+DATA.actualizado+' · '+(DATA.rsvpAbierto?'Confirmaciones abiertas hasta el '+DATA.fechaCorteLegible:'Confirmaciones cerradas ('+DATA.fechaCorteLegible+')'));
+}
+function pintarNoAsisten(G){
+ const items=[];
+ G.forEach(g=>{const e=est(g);const nombres=e==='no'?g.invitados:e==='ok'?g.invitados.filter(n=>!g.confirmados.includes(n)):[];
+  nombres.forEach(n=>items.push([n,g.saludo.trim()]));});
+ txt('noTotal',items.length+(items.length===1?' persona':' personas'));
+ const ul=$('noList');ul.replaceChildren();
+ if(!items.length){const li=document.createElement('li');li.className='vacio';li.textContent='Nadie por ahora.';ul.append(li);return;}
+ items.forEach(([n,gr])=>{const li=document.createElement('li');const b=document.createElement('b');b.textContent=n;const sp=document.createElement('span');sp.textContent=gr===n?'Individual':gr;li.append(b,sp);ul.append(li);});
 }
 function botones(cont,clave,opts){
  const c=$(cont);c.replaceChildren();
