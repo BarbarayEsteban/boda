@@ -146,7 +146,7 @@ const API=((window.BODA_CONFIG||{}).apiUrl||'').replace(/\/$/,'');
 const $=id=>document.getElementById(id);
 const KEY='boda_panel_clave';
 const store={get(){try{return localStorage.getItem(KEY)||''}catch(_){return ''}},set(v){try{localStorage.setItem(KEY,v)}catch(_){}},del(){try{localStorage.removeItem(KEY)}catch(_){}}};
-let DATA=null;const F={tipo:'todos',estado:'todos',q:''};
+let DATA=null,RANK=new Map();const F={tipo:'todos',estado:'todos',q:''};
 
 async function pedir(clave){
  const u=new URL(API);u.searchParams.set('accion','panel');u.searchParams.set('clave',clave);u.searchParams.set('callback','cb');u.searchParams.set('_',Date.now());
@@ -161,6 +161,8 @@ async function pedir(clave){
 }
 const tipo=g=>g.cupos===1?'ind':'fam';
 const est=g=>g.estado==='CONFIRMADA'?'ok':g.estado==='NO_ASISTE'?'no':'pend';
+// Orden de respuesta: quien respondió primero va arriba; sin respuesta al final.
+function tiempo(g){const m=String(g.fechaRespuesta||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);if(est(g)==='pend'||!m)return Infinity;return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime();}
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 function resumen(G){
@@ -195,9 +197,8 @@ function pintarFiltros(){
 }
 function pintarLista(){
  const q=norm(F.q.trim());
- const orden={ok:0,no:1,pend:2};
  const L=DATA.grupos.filter(g=>(F.tipo==='todos'||tipo(g)===F.tipo)&&(F.estado==='todos'||est(g)===F.estado)&&(!q||norm(g.saludo+' '+g.invitados.join(' ')).includes(q)))
-  .sort((a,b)=>orden[est(a)]-orden[est(b)]||a.fila-b.fila);
+  .sort((a,b)=>tiempo(a)-tiempo(b)||a.fila-b.fila);
  const pers=L.filter(g=>est(g)==='ok').reduce((a,g)=>a+g.confirmados.length,0);
  txt('count',L.length+(L.length===1?' invitación':' invitaciones')+(pers?' · '+pers+(pers===1?' persona confirmada':' personas confirmadas'):''));
  const list=$('list');list.replaceChildren();
@@ -219,13 +220,13 @@ function pintarLista(){
   const r=g.restricciones.replace(/^'/,'').trim();
   if(r){const no=document.createElement('div');no.className='note';no.textContent='🍽 '+r;card.append(no);}
   const foot=document.createElement('div');foot.className='foot';
-  const izq=document.createElement('span');izq.className='sent';izq.textContent=(g.fechaRespuesta?'Respondió el '+g.fechaRespuesta:'Aún no responde')+' · '+(g.enviado?'Link enviado':'Link no enviado');
+  const izq=document.createElement('span');izq.className='sent';const pos=RANK.get(g);izq.textContent=(g.fechaRespuesta&&pos?'N.º '+pos+' en responder · '+g.fechaRespuesta:'Aún no responde')+' · '+(g.enviado?'Link enviado':'Link no enviado');
   foot.append(izq);
   if(g.link){const a=document.createElement('a');a.href=g.link;a.target='_blank';a.rel='noopener';a.textContent='Ver invitación ↗';foot.append(a);}
   card.append(foot);list.append(card);
  });
 }
-function mostrar(d){DATA=d;$('login').classList.add('hidden');$('loading').classList.add('hidden');$('panel').classList.remove('hidden');pintarResumen();pintarFiltros();pintarLista();}
+function mostrar(d){DATA=d;RANK=new Map(d.grupos.filter(g=>tiempo(g)!==Infinity).sort((a,b)=>tiempo(a)-tiempo(b)||a.fila-b.fila).map((g,i)=>[g,i+1]));$('login').classList.add('hidden');$('loading').classList.add('hidden');$('panel').classList.remove('hidden');pintarResumen();pintarFiltros();pintarLista();}
 async function cargar(clave,desdeLogin){
  $('loading').classList.remove('hidden');$('loginErr').classList.add('hidden');$('entrar').disabled=true;$('refrescar').disabled=true;
  try{const d=await pedir(clave);store.set(clave);mostrar(d);}
